@@ -4,8 +4,13 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
+    orgsite = {
+      url = "github:nerima-lisp/orgsite/v0.1.0";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     cl-weave = {
-      url = "github:nerima-lisp/cl-weave/v1.3.0";
+      url = "github:nerima-lisp/cl-weave/v1.7.0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -16,7 +21,7 @@
     };
 
     paredit-cli = {
-      url = "github:nerima-lisp/paredit-cli/v1.6.0";
+      url = "github:nerima-lisp/paredit-cli/v1.7.5";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
@@ -26,6 +31,7 @@
       self,
       nixpkgs,
       cl-weave,
+      orgsite,
       cl-hpack-codec-kit,
       paredit-cli,
       ...
@@ -105,9 +111,15 @@
       checks = forEachSystem (
         system: pkgs:
         let
-          test = testProgram system pkgs;
+          testRunner = testProgram system pkgs;
         in
-        {
+        rec {
+          default = test;
+          docs = pkgs.runCommand "cl-http-message-kit-docs" {
+            nativeBuildInputs = [ orgsite.packages.${system}.default ];
+          } ''
+            orgsite build ${./docs} "$out"
+          '';
           test =
             pkgs.runCommand "cl-http-message-kit-test-check"
               {
@@ -117,7 +129,7 @@
                 set -e
                 cp -r "$src"/. .
                 chmod -R u+w .
-                ${test}/bin/cl-http-message-kit-test
+                ${testRunner}/bin/cl-http-message-kit-test
                 mkdir -p "$out"
               '';
         }
@@ -137,7 +149,7 @@
             shellHook = ''
               export CL_SOURCE_REGISTRY="$PWD//:${
                 cl-hpack-codec-kit.packages.${system}.default
-              }/share/common-lisp/source//"
+              }/share/common-lisp/source//:${cl-weave.packages.${system}.default}/share/common-lisp/source//"
             '';
           };
         }
